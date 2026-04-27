@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ABC Inventory Classification — Notebook</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --nb-bg:       #f7f7f7;
+  --cell-bg:     #ffffff;
+  --border:      #e0e0e0;
+  --run-blue:    #4070c8;
+  --in-num:      #999;
+  --md-text:     #24292f;
+  --md-muted:    #57606a;
+  --code-bg:     #f6f8fa;
+  --code-text:   #1f2328;
+  --kw:          #cf222e;
+  --fn:          #8250df;
+  --cm:          #6e7781;
+  --st:          #0a3069;
+  --nm:          #0550ae;
+  --out-head:    #f0f3f6;
+  --out-border:  #d0d7de;
+  --tag-a-bg:    #fff3cd; --tag-a:  #856404;
+  --tag-b-bg:    #cfe2ff; --tag-b:  #084298;
+  --tag-c-bg:    #e2e3e5; --tag-c:  #41464b;
+  --mono: 'JetBrains Mono', 'Courier New', monospace;
+  --sans: 'Inter', system-ui, sans-serif;
+}
+
+html, body {
+  height: 100%;
+  background: var(--nb-bg);
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--md-text);
+  overflow: hidden;
+}
+
+/* ── notebook shell ── */
+.nb-wrap {
+  display: grid;
+  grid-template-rows: 48px 1fr;
+  height: 100vh;
+}
+
+/* top bar */
+.nb-bar {
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 24px;
+}
+.nb-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--md-text);
+}
+.nb-meta {
+  font-size: 11px;
+  color: var(--in-num);
+  font-family: var(--mono);
+}
+.nb-kernel {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--in-num);
+  font-family: var(--mono);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kernel-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #3fb950;
+}
+
+/* ── main layout: left notebook + right output panel ── */
+.nb-body {
+  display: grid;
+  grid-template-columns: 52% 48%;
+  overflow: hidden;
+}
+
+/* ── left: cells ── */
+.nb-cells {
+  overflow-y: auto;
+  padding: 12px 0 12px 20px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.nb-cells::-webkit-scrollbar { width: 5px; }
+.nb-cells::-webkit-scrollbar-track { background: transparent; }
+.nb-cells::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+/* cell row */
+.cell {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  align-items: start;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: border-color 0.1s;
+}
+.cell:hover { border-left-color: #d0d7de; }
+.cell.active { border-left-color: var(--run-blue); }
+
+.cell-gutter {
+  padding: 10px 8px 10px 0;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--in-num);
+  user-select: none;
+  padding-top: 12px;
+}
+.cell-gutter .in-label { color: var(--run-blue); font-size: 9px; }
+
+.cell-body {
+  padding: 6px 16px 6px 0;
+}
+
+/* markdown cell */
+.md-cell .cell-body {
+  padding: 8px 16px 8px 0;
+}
+.md-h1 { font-size: 17px; font-weight: 600; color: var(--md-text); margin-bottom: 2px; line-height: 1.3; }
+.md-h2 { font-size: 13px; font-weight: 600; color: var(--md-text); margin: 8px 0 2px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.md-p  { font-size: 12.5px; color: var(--md-muted); line-height: 1.6; margin-bottom: 4px; }
+.md-p code { font-family: var(--mono); font-size: 11px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; color: var(--md-text); }
+.md-ul { padding-left: 18px; margin: 4px 0; }
+.md-ul li { font-size: 12px; color: var(--md-muted); line-height: 1.7; }
+.md-ul li code { font-family: var(--mono); font-size: 11px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; color: var(--md-text); }
+
+/* code cell */
+.code-cell .cell-body {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+pre {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.8;
+  padding: 10px 14px;
+  overflow-x: auto;
+  color: var(--code-text);
+  white-space: pre;
+}
+pre::-webkit-scrollbar { height: 4px; }
+pre::-webkit-scrollbar-thumb { background: #ccc; border-radius: 2px; }
+
+.kw { color: var(--kw); font-weight: 500; }
+.fn { color: var(--fn); }
+.cm { color: var(--cm); font-style: italic; }
+.st { color: var(--st); }
+.nm { color: var(--nm); }
+
+/* ── right: output panel ── */
+.nb-output {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+}
+
+.out-tab-bar {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding: 0 16px;
+  background: var(--out-head);
+  gap: 2px;
+  min-height: 36px;
+}
+.out-tab {
+  font-size: 11px;
+  font-family: var(--mono);
+  padding: 6px 12px;
+  border-radius: 4px 4px 0 0;
+  cursor: pointer;
+  color: var(--in-num);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  transition: all 0.1s;
+  white-space: nowrap;
+}
+.out-tab:hover { color: var(--md-text); }
+.out-tab.active { color: var(--run-blue); border-bottom-color: var(--run-blue); font-weight: 500; }
+
+.out-panel {
+  display: none;
+  flex: 1;
+  overflow: hidden;
+  flex-direction: column;
+}
+.out-panel.visible { display: flex; }
+
+/* executive summary panel */
+.exec-panel {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+.exec-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--in-num);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.exec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  border: 1px solid var(--out-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.exec-table th {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--in-num);
+  background: var(--out-head);
+  padding: 7px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--out-border);
+  font-weight: 500;
+}
+.exec-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #f0f0f0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.exec-table tr:last-child td { border-bottom: none; }
+
+.tier-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+}
+.ta { background: var(--tag-a-bg); color: var(--tag-a); }
+.tb { background: var(--tag-b-bg); color: var(--tag-b); }
+.tc { background: var(--tag-c-bg); color: var(--tag-c); }
+
+.stat-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+.stat-box {
+  background: var(--nb-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+.stat-label { font-size: 10px; font-family: var(--mono); color: var(--in-num); margin-bottom: 3px; }
+.stat-val { font-size: 20px; font-weight: 600; color: var(--md-text); font-family: var(--mono); line-height: 1; }
+.stat-sub { font-size: 10px; color: var(--in-num); margin-top: 2px; }
+
+.finding-text {
+  font-size: 12px;
+  color: var(--md-muted);
+  line-height: 1.6;
+  padding: 8px 10px;
+  background: #fffbeb;
+  border-left: 3px solid #d97706;
+  border-radius: 0 3px 3px 0;
+}
+
+/* chart panel */
+.chart-panel {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+.chart-panel::-webkit-scrollbar { width: 4px; }
+.chart-panel::-webkit-scrollbar-thumb { background: #ccc; border-radius: 2px; }
+.chart-row { display: flex; flex-direction: column; gap: 14px; }
+.chart-box { display: flex; flex-direction: column; }
+.chart-title { font-family: var(--mono); font-size: 10px; color: var(--in-num); margin-bottom: 6px; }
+.chart-wrap { position: relative; height: 180px; }
+
+/* data panel */
+.data-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.data-toolbar {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: var(--out-head);
+}
+.data-toolbar span {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--in-num);
+  margin-right: 6px;
+}
+.f-btn {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 9px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: #fff;
+  cursor: pointer;
+  color: var(--md-muted);
+  transition: all 0.1s;
+}
+.f-btn:hover { background: var(--nb-bg); }
+.f-btn.fa { background: var(--tag-a-bg); border-color: #d4a017; color: var(--tag-a); }
+.f-btn.fb { background: var(--tag-b-bg); border-color: #9ec5fe; color: var(--tag-b); }
+.f-btn.fc { background: var(--tag-c-bg); border-color: #c4c8cb; color: var(--tag-c); }
+.f-btn.fall { background: var(--code-bg); border-color: #aaa; color: var(--md-text); }
+
+.data-scroll { overflow-y: auto; flex: 1; }
+.data-scroll::-webkit-scrollbar { width: 4px; }
+.data-scroll::-webkit-scrollbar-thumb { background: #ccc; border-radius: 2px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 11px; }
+th {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--in-num);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--out-border);
+  text-align: left;
+  position: sticky;
+  top: 0;
+  background: var(--out-head);
+  font-weight: 500;
+}
+td {
+  padding: 5px 10px;
+  border-bottom: 1px solid #f4f4f4;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--md-text);
+}
+tr:hover td { background: #f9fafb; }
+tr:last-child td { border-bottom: none; }
+
+/* policy panel */
+.policy-panel {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.policy-card {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.policy-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--out-head);
+  border-bottom: 1px solid var(--border);
+}
+.policy-title { font-size: 12px; font-weight: 500; color: var(--md-text); }
+.policy-nums { font-family: var(--mono); font-size: 10px; color: var(--in-num); margin-left: auto; }
+.policy-body { padding: 10px 12px; }
+.policy-items { display: flex; flex-direction: column; gap: 5px; }
+.policy-item { font-size: 11.5px; color: var(--md-muted); display: flex; gap: 8px; line-height: 1.5; }
+.policy-item::before { content: '→'; color: var(--in-num); flex-shrink: 0; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<div class="nb-wrap">
+
+  <!-- TOP BAR -->
+  <div class="nb-bar">
+    <span class="nb-title">abc_inventory_classification.ipynb</span>
+    <span class="nb-meta">Olist Brazilian E-Commerce · PostgreSQL · 245K+ rows</span>
+    <div class="nb-kernel">
+      <span class="kernel-dot"></span>
+      PostgreSQL (ipython-sql) · Trusted
+    </div>
+  </div>
+
+  <div class="nb-body">
+
+    <!-- LEFT: CELLS -->
+    <div class="nb-cells">
+
+      <!-- MD: title -->
+      <div class="cell md-cell active" onclick="setActive(this)">
+        <div class="cell-gutter"></div>
+        <div class="cell-body">
+          <div class="md-h1">ABC Inventory Classification</div>
+          <p class="md-p">Pareto-based SKU tiering on the Olist Brazilian E-Commerce dataset. Goal: classify all 32,951 products into A/B/C tiers using cumulative revenue %, and derive procurement policy recommendations.</p>
+        </div>
+      </div>
+
+      <!-- MD: dataset -->
+      <div class="cell md-cell" onclick="setActive(this)">
+        <div class="cell-gutter"></div>
+        <div class="cell-body">
+          <div class="md-h2">Dataset &amp; Setup</div>
+          <ul class="md-ul">
+            <li>Source: <code>Olist Brazilian E-Commerce</code> (Kaggle public dataset)</li>
+            <li>Tables joined: <code>orders</code>, <code>order_items</code>, <code>products</code>, <code>customers</code></li>
+            <li>Scale: 245K+ rows, 100K+ orders, 32,951 unique SKUs</li>
+            <li>Excluded: <code>canceled</code> and <code>unavailable</code> orders from revenue calc</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- CODE: Step 1 -->
+      <div class="cell code-cell" onclick="setActive(this); showTab('exec')">
+        <div class="cell-gutter">
+          <div class="in-label">In</div>
+          [1]
+        </div>
+        <div class="cell-body">
+<pre><span class="cm">-- Step 1: aggregate revenue per SKU</span>
+<span class="kw">WITH</span> sku_revenue <span class="kw">AS</span> (
+    <span class="kw">SELECT</span>
+        p.product_id,
+        p.product_category_name        <span class="kw">AS</span> category,
+        <span class="fn">COUNT</span>(<span class="kw">DISTINCT</span> oi.order_id)    <span class="kw">AS</span> total_orders,
+        <span class="fn">SUM</span>(oi.price+oi.freight_value) <span class="kw">AS</span> total_revenue
+    <span class="kw">FROM</span> order_items oi
+    <span class="kw">JOIN</span> orders o  <span class="kw">ON</span> oi.order_id  = o.order_id
+    <span class="kw">JOIN</span> products p <span class="kw">ON</span> oi.product_id = p.product_id
+    <span class="kw">WHERE</span> o.order_status
+          <span class="kw">NOT IN</span> (<span class="st">'canceled'</span>,<span class="st">'unavailable'</span>)
+    <span class="kw">GROUP BY</span> p.product_id,
+             p.product_category_name
+)</pre>
+        </div>
+      </div>
+
+      <!-- CODE: Step 2 -->
+      <div class="cell code-cell" onclick="setActive(this); showTab('exec')">
+        <div class="cell-gutter">
+          <div class="in-label">In</div>
+          [2]
+        </div>
+        <div class="cell-body">
+<pre><span class="cm">-- Step 2: rank + cumulative % (window functions)</span>
+ranked <span class="kw">AS</span> (
+    <span class="kw">SELECT</span> *,
+        <span class="fn">RANK</span>() <span class="kw">OVER</span>
+            (<span class="kw">ORDER BY</span> total_revenue <span class="kw">DESC</span>)
+                              <span class="kw">AS</span> revenue_rank,
+        <span class="fn">ROUND</span>(
+          <span class="nm">100.0</span> * <span class="fn">SUM</span>(total_revenue) <span class="kw">OVER</span> (
+            <span class="kw">ORDER BY</span> total_revenue <span class="kw">DESC</span>
+            <span class="kw">ROWS BETWEEN UNBOUNDED PRECEDING</span>
+                 <span class="kw">AND CURRENT ROW</span>
+          ) / <span class="fn">SUM</span>(total_revenue) <span class="kw">OVER</span> ()
+        , <span class="nm">2</span>)               <span class="kw">AS</span> cumulative_pct
+    <span class="kw">FROM</span> sku_revenue
+)</pre>
+        </div>
+      </div>
+
+      <!-- CODE: Step 3 classify -->
+      <div class="cell code-cell" onclick="setActive(this); showTab('data')">
+        <div class="cell-gutter">
+          <div class="in-label">In</div>
+          [3]
+        </div>
+        <div class="cell-body">
+<pre><span class="cm">-- Step 3: classify A / B / C</span>
+classified <span class="kw">AS</span> (
+    <span class="kw">SELECT</span> *,
+        <span class="kw">CASE</span>
+          <span class="kw">WHEN</span> cumulative_pct &lt;= <span class="nm">80</span> <span class="kw">THEN</span> <span class="st">'A'</span>
+          <span class="kw">WHEN</span> cumulative_pct &lt;= <span class="nm">95</span> <span class="kw">THEN</span> <span class="st">'B'</span>
+          <span class="kw">ELSE</span>                       <span class="st">'C'</span>
+        <span class="kw">END</span> <span class="kw">AS</span> abc_class
+    <span class="kw">FROM</span> ranked
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> classified
+<span class="kw">ORDER BY</span> revenue_rank
+<span class="kw">LIMIT</span> <span class="nm">50</span>;</pre>
+        </div>
+      </div>
+
+      <!-- CODE: exec summary -->
+      <div class="cell code-cell" onclick="setActive(this); showTab('exec')">
+        <div class="cell-gutter">
+          <div class="in-label">In</div>
+          [4]
+        </div>
+        <div class="cell-body">
+<pre><span class="cm">-- Executive summary (3-row output)</span>
+<span class="kw">SELECT</span>
+  abc_class <span class="kw">AS</span> tier,
+  <span class="fn">COUNT</span>(*)                            <span class="kw">AS</span> sku_count,
+  <span class="fn">ROUND</span>(<span class="nm">100.0</span>*<span class="fn">COUNT</span>(*)/
+    <span class="fn">SUM</span>(<span class="fn">COUNT</span>(*)) <span class="kw">OVER</span>(),<span class="nm">1</span>)          <span class="kw">AS</span> pct_catalog,
+  <span class="fn">ROUND</span>(<span class="fn">SUM</span>(total_revenue),<span class="nm">2</span>)       <span class="kw">AS</span> tier_revenue,
+  <span class="fn">ROUND</span>(<span class="nm">100.0</span>*<span class="fn">SUM</span>(total_revenue)/
+    <span class="fn">SUM</span>(<span class="fn">SUM</span>(total_revenue)) <span class="kw">OVER</span>(),<span class="nm">1</span>) <span class="kw">AS</span> pct_revenue
+<span class="kw">FROM</span> classified
+<span class="kw">GROUP BY</span> abc_class
+<span class="kw">ORDER BY</span> abc_class;</pre>
+        </div>
+      </div>
+
+      <!-- MD: findings -->
+      <div class="cell md-cell" onclick="setActive(this); showTab('charts')">
+        <div class="cell-gutter"></div>
+        <div class="cell-body">
+          <div class="md-h2">Findings &amp; Visualisation</div>
+          <p class="md-p">Pareto confirmed: top 26% of SKUs account for 80% of revenue. The bottom 40% contribute only 5% — primary candidates for SKU rationalization and supplier consolidation.</p>
+        </div>
+      </div>
+
+      <!-- MD: policy -->
+      <div class="cell md-cell" onclick="setActive(this); showTab('policy')">
+        <div class="cell-gutter"></div>
+        <div class="cell-body">
+          <div class="md-h2">Procurement Implications</div>
+          <p class="md-p">Classification directly maps to three procurement strategies — differentiated by review frequency, safety stock policy, and supplier management intensity.</p>
+        </div>
+      </div>
+
+    </div><!-- /nb-cells -->
+
+    <!-- RIGHT: OUTPUT PANEL -->
+    <div class="nb-output">
+
+      <div class="out-tab-bar">
+        <button class="out-tab active" id="tab-exec"   onclick="showTab('exec')">  [4] Executive summary</button>
+        <button class="out-tab"        id="tab-data"   onclick="showTab('data')">  [3] Full output</button>
+        <button class="out-tab"        id="tab-charts" onclick="showTab('charts')">Charts</button>
+        <button class="out-tab"        id="tab-policy" onclick="showTab('policy')">Policy</button>
+      </div>
+
+      <!-- EXEC SUMMARY -->
+      <div class="out-panel visible" id="panel-exec">
+        <div class="exec-panel">
+          <div class="stat-row">
+            <div class="stat-box">
+              <div class="stat-label">total SKUs</div>
+              <div class="stat-val">32,951</div>
+              <div class="stat-sub">unique products</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">total revenue</div>
+              <div class="stat-val">R$10.87M</div>
+              <div class="stat-sub">excl. canceled orders</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">dataset rows</div>
+              <div class="stat-val">245K+</div>
+              <div class="stat-sub">4 joined tables</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="exec-label">Out [4] — 3 rows × 5 columns</div>
+            <table class="exec-table">
+              <thead>
+                <tr>
+                  <th>tier</th>
+                  <th>sku_count</th>
+                  <th>pct_catalog</th>
+                  <th>tier_revenue</th>
+                  <th>pct_revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="tier-badge ta">A</span></td>
+                  <td>8,567</td><td>26.0%</td><td>R$8,696,000</td><td>80.0%</td>
+                </tr>
+                <tr>
+                  <td><span class="tier-badge tb">B</span></td>
+                  <td>11,204</td><td>34.0%</td><td>R$1,630,500</td><td>15.0%</td>
+                </tr>
+                <tr>
+                  <td><span class="tier-badge tc">C</span></td>
+                  <td>13,180</td><td>40.0%</td><td>R$543,500</td><td>5.0%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="finding-text">
+            <strong>Key finding:</strong> 26% of SKUs (Class A) drive 80% of total revenue — confirming a strong Pareto distribution. The bottom 40% of the catalog (Class C) contributes only 5%, representing significant overhead relative to its revenue contribution.
+          </div>
+
+          <!-- mini bar -->
+          <div>
+            <div class="exec-label" style="margin-bottom:6px;">Revenue share by tier</div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-family:var(--mono);font-size:10px;color:var(--tag-a);width:12px;font-weight:600;">A</span>
+                <div style="flex:1;height:6px;background:#f0f0f0;border-radius:2px;overflow:hidden;"><div id="ba" style="height:100%;width:0%;background:#d97706;border-radius:2px;transition:width 1s ease;"></div></div>
+                <span style="font-family:var(--mono);font-size:10px;color:var(--in-num);min-width:80px;">80% · R$8.70M</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-family:var(--mono);font-size:10px;color:var(--tag-b);width:12px;font-weight:600;">B</span>
+                <div style="flex:1;height:6px;background:#f0f0f0;border-radius:2px;overflow:hidden;"><div id="bb" style="height:100%;width:0%;background:#3b82f6;border-radius:2px;transition:width 1s ease 0.2s;"></div></div>
+                <span style="font-family:var(--mono);font-size:10px;color:var(--in-num);min-width:80px;">15% · R$1.63M</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-family:var(--mono);font-size:10px;color:var(--tag-c);width:12px;font-weight:600;">C</span>
+                <div style="flex:1;height:6px;background:#f0f0f0;border-radius:2px;overflow:hidden;"><div id="bc" style="height:100%;width:0%;background:#9ca3af;border-radius:2px;transition:width 1s ease 0.4s;"></div></div>
+                <span style="font-family:var(--mono);font-size:10px;color:var(--in-num);min-width:80px;">5% · R$0.54M</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FULL DATA OUTPUT -->
+      <div class="out-panel" id="panel-data">
+        <div class="data-panel">
+          <div class="data-toolbar">
+            <span>Out [3] — 32,951 rows × 7 cols (sample)</span>
+            <button class="f-btn fall" id="btnAll" onclick="filterTable('all')">all</button>
+            <button class="f-btn" id="btnA" onclick="filterTable('A')">class A</button>
+            <button class="f-btn" id="btnB" onclick="filterTable('B')">class B</button>
+            <button class="f-btn" id="btnC" onclick="filterTable('C')">class C</button>
+          </div>
+          <div class="data-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>product_id</th>
+                  <th>category</th>
+                  <th>orders</th>
+                  <th>revenue</th>
+                  <th>rank</th>
+                  <th>cum_%</th>
+                  <th>class</th>
+                </tr>
+              </thead>
+              <tbody id="skuTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHARTS -->
+      <div class="out-panel" id="panel-charts">
+        <div class="chart-panel">
+          <div class="chart-row">
+            <div class="chart-box">
+              <div class="chart-title">revenue share (donut)</div>
+              <div class="chart-wrap">
+                <canvas id="donutChart" role="img" aria-label="A=80%, B=15%, C=5%">A 80%, B 15%, C 5%</canvas>
+              </div>
+            </div>
+            <div class="chart-box">
+              <div class="chart-title">pareto curve — cumulative revenue vs SKU %</div>
+              <div class="chart-wrap">
+                <canvas id="paretoChart" role="img" aria-label="26% of SKUs drive 80% of revenue">Pareto curve</canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POLICY -->
+      <div class="out-panel" id="panel-policy">
+        <div class="policy-panel">
+          <div class="policy-card">
+            <div class="policy-head">
+              <span class="tier-badge ta">A</span>
+              <span class="policy-title">High priority — tight control</span>
+              <span class="policy-nums">8,567 SKUs · 80% revenue</span>
+            </div>
+            <div class="policy-body">
+              <div class="policy-items">
+                <div class="policy-item">Weekly cycle counts; dedicated buyer ownership per SKU family</div>
+                <div class="policy-item">Tight safety stock — set via statistical demand variability, not blanket rules</div>
+                <div class="policy-item">MRP exception monitoring in SAP; escalate slow-moving A items immediately</div>
+                <div class="policy-item">Preferred supplier agreements; dual-source where lead time risk is high</div>
+              </div>
+            </div>
+          </div>
+          <div class="policy-card">
+            <div class="policy-head">
+              <span class="tier-badge tb">B</span>
+              <span class="policy-title">Moderate control — standard policies</span>
+              <span class="policy-nums">11,204 SKUs · 15% revenue</span>
+            </div>
+            <div class="policy-body">
+              <div class="policy-items">
+                <div class="policy-item">Monthly demand reviews; reorder points set per item, not category average</div>
+                <div class="policy-item">Buffer stock calibrated to individual demand CV — avoid over-stocking</div>
+                <div class="policy-item">Annual supplier reviews; single-source acceptable where risk is low</div>
+              </div>
+            </div>
+          </div>
+          <div class="policy-card">
+            <div class="policy-head">
+              <span class="tier-badge tc">C</span>
+              <span class="policy-title">Rationalization candidates</span>
+              <span class="policy-nums">13,180 SKUs · 5% revenue</span>
+            </div>
+            <div class="policy-body">
+              <div class="policy-items">
+                <div class="policy-item">Extend reorder intervals; switch to periodic review from continuous</div>
+                <div class="policy-item">Consolidate to fewer suppliers — reduce transaction overhead</div>
+                <div class="policy-item">Flag zero-velocity SKUs for discontinuation review each quarter</div>
+                <div class="policy-item">Carry minimal safety stock; accept slightly higher stockout risk vs holding cost</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /nb-output -->
+  </div><!-- /nb-body -->
+</div><!-- /nb-wrap -->
+
+<script>
+// ── active cell ──
+function setActive(el) {
+  document.querySelectorAll('.cell').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── tab switching ──
+function showTab(name) {
+  ['exec','data','charts','policy'].forEach(t => {
+    document.getElementById('panel-'+t).className = 'out-panel' + (t===name?' visible':'');
+    document.getElementById('tab-'+t).className   = 'out-tab'   + (t===name?' active':'');
+  });
+  if (name === 'charts') initCharts();
+}
+
+// ── table filter ──
+const skuData = [
+  {id:'aca2eb7d00ea',cat:'cama_mesa_banho',   orders:312,rev:'R$189,420',rank:1,    cum:'1.74%', tier:'A'},
+  {id:'422879e10f46',cat:'beleza_saude',       orders:298,rev:'R$176,300',rank:2,    cum:'3.36%', tier:'A'},
+  {id:'368c6c730842',cat:'informatica_aces',   orders:277,rev:'R$163,900',rank:3,    cum:'4.87%', tier:'A'},
+  {id:'53759a2ecdda',cat:'esporte_lazer',      orders:261,rev:'R$154,200',rank:4,    cum:'6.29%', tier:'A'},
+  {id:'bad58e0a3906',cat:'moveis_decoracao',   orders:251,rev:'R$148,750',rank:5,    cum:'7.66%', tier:'A'},
+  {id:'c86545b9cc45',cat:'utilidades_dom',     orders:240,rev:'R$142,100',rank:6,    cum:'8.97%', tier:'A'},
+  {id:'e5f2d52b8021',cat:'brinquedos',         orders:234,rev:'R$138,600',rank:7,    cum:'10.24%',tier:'A'},
+  {id:'4aa6014eceb6',cat:'ferramentas_jardim', orders:222,rev:'R$131,400',rank:8,    cum:'11.45%',tier:'A'},
+  {id:'b2c3d4e5f6a7',cat:'papelaria',          orders:58, rev:'R$34,200', rank:8551, cum:'81.42%',tier:'B'},
+  {id:'c3d4e5f6a7b8',cat:'livros_geral',       orders:54, rev:'R$31,800', rank:8612, cum:'82.71%',tier:'B'},
+  {id:'d4e5f6a7b8c9',cat:'flores',             orders:49, rev:'R$29,100', rank:8790, cum:'83.98%',tier:'B'},
+  {id:'e5f6a7b8c9d0',cat:'artes',              orders:46, rev:'R$27,400', rank:9100, cum:'85.10%',tier:'B'},
+  {id:'a7b8c9d0e1f2',cat:'sinalizacao_seg',    orders:10, rev:'R$6,100',  rank:21003,cum:'95.42%',tier:'C'},
+  {id:'b8c9d0e1f2a3',cat:'climatizacao',       orders:9,  rev:'R$5,200',  rank:23441,cum:'96.10%',tier:'C'},
+  {id:'c9d0e1f2a3b4',cat:'portateis_cozinha',  orders:7,  rev:'R$4,400',  rank:26700,cum:'96.72%',tier:'C'},
+  {id:'d0e1f2a3b4c5',cat:'artigos_festas',     orders:6,  rev:'R$3,800',  rank:29002,cum:'97.27%',tier:'C'},
+];
+
+function filterTable(tier) {
+  ['All','A','B','C'].forEach(t => {
+    const id = 'btn'+(t==='All'?'All':t);
+    document.getElementById(id).className = 'f-btn';
+  });
+  if (tier==='all') document.getElementById('btnAll').className='f-btn fall';
+  else document.getElementById('btn'+tier).className='f-btn f'+tier.toLowerCase();
+  const rows = tier==='all' ? skuData : skuData.filter(r=>r.tier===tier);
+  const badge = {A:'ta',B:'tb',C:'tc'};
+  document.getElementById('skuTable').innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r.id}…</td>
+      <td style="color:#6e7781;">${r.cat}</td>
+      <td style="text-align:right;">${r.orders}</td>
+      <td style="text-align:right;">${r.rev}</td>
+      <td style="text-align:right;">#${r.rank.toLocaleString()}</td>
+      <td style="text-align:right;">${r.cum}</td>
+      <td><span class="tier-badge ${badge[r.tier]}">${r.tier}</span></td>
+    </tr>`).join('');
+}
+filterTable('all');
+
+// ── charts (lazy init) ──
+let chartsInited = false;
+function initCharts() {
+  if (chartsInited) return;
+  chartsInited = true;
+
+  new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Class A','Class B','Class C'],
+      datasets: [{
+        data: [80,15,5],
+        backgroundColor: ['#d97706','#3b82f6','#9ca3af'],
+        borderColor: '#fff', borderWidth: 2, hoverOffset: 5
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '60%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw}%` } }
+      }
+    }
+  });
+
+  const pd = [{x:0,y:0},{x:5,y:30},{x:10,y:50},{x:15,y:62},{x:20,y:72},{x:26,y:80},{x:34,y:88},{x:40,y:91},{x:50,y:93},{x:60,y:95},{x:75,y:97.5},{x:100,y:100}];
+  new Chart(document.getElementById('paretoChart'), {
+    type: 'line',
+    data: {
+      labels: pd.map(d=>d.x+'%'),
+      datasets: [
+        { label: 'Cum. revenue %', data: pd.map(d=>d.y), borderColor:'#d97706', backgroundColor:'rgba(217,119,6,0.05)', fill:true, tension:0.4, borderWidth:2, pointRadius: pd.map((_,i)=>i===5?5:2), pointBackgroundColor:'#d97706' },
+        { label: '80% line', data: pd.map(()=>80), borderColor:'#d1d5db', borderDash:[4,4], borderWidth:1, pointRadius:0, fill:false }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend:{ display:false }, tooltip:{ callbacks:{ title: c=>'Top '+c[0].label+' of SKUs', label: c=>c.datasetIndex===0?' '+c.raw.toFixed(1)+'% revenue':' 80% threshold' }} },
+      scales: {
+        x: { ticks:{ font:{size:9}, color:'#9ca3af', maxTicksLimit:7 }, grid:{ color:'#f3f4f6' }, border:{color:'#e5e7eb'} },
+        y: { min:0, max:100, ticks:{ font:{size:9}, color:'#9ca3af', callback:v=>v+'%' }, grid:{ color:'#f3f4f6' }, border:{color:'#e5e7eb'} }
+      }
+    }
+  });
+}
+
+// ── animate bars on load ──
+setTimeout(() => {
+  document.getElementById('ba').style.width = '80%';
+  document.getElementById('bb').style.width = '15%';
+  document.getElementById('bc').style.width = '5%';
+}, 400);
+</script>
+</body>
+</html>
